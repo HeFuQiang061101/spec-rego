@@ -1,16 +1,30 @@
-// L090-time-rfc3339: time.parse_rfc3339_ns in UTC. Its row is in DESIGN.md "Leaves". The seed's stub: everything it
-// registers and exports throws this leaf's not-implemented RegoError; the leaf's pull request replaces it whole.
+// L090-time-rfc3339: time.parse_rfc3339_ns in UTC. Its row is in DESIGN.md "Leaves".
+//
+// OPA's builtin (topdown/time.go) is Go's time.Parse(time.RFC3339Nano, s) answered as Unix nanoseconds,
+// refused with "time outside of valid range" when the instant falls outside the int64 nanosecond range
+// instead of wrapping. The parsing, Go's exact error texts (including the generic layout parser's
+// leniencies: one-digit hour, comma fraction, truncated digits past the ninth, a 24:60 zone offset),
+// and the civil calendar are in ./time-rfc3339/parse.js; this file only checks the operand, registers
+// the builtin, and prefixes failures with the builtin's name as OPA's handleBuiltinErr does.
 
-import { notImplemented } from '../core/errors.js';
+import { num } from '../core/number.js';
+import { builtinError, operandTypeError } from '../core/operands.js';
 import { defineBuiltin } from '../core/registry.js';
+import { isString } from '../core/value.js';
+import { parseRFC3339Ns, RFC3339Error } from './time-rfc3339/parse.js';
 
-const LEAF = 'L090-time-rfc3339';
-const stub = () => notImplemented(LEAF);
+export { civilOf } from './time-rfc3339/parse.js';
 
-defineBuiltin('time.parse_rfc3339_ns', { fn: stub });
+const NAME = 'time.parse_rfc3339_ns';
 
-// civilOf(ns): the UTC civil time {year, month, day, hour, minute, second, nanos, weekday, yday} of the nanoseconds
-// `ns` (a bigint).
-export function civilOf() {
-  return notImplemented(LEAF);
+function parseRFC3339([value]) {
+  if (!isString(value)) throw operandTypeError(NAME, 1, value, 'string');
+  try {
+    return num(parseRFC3339Ns(value));
+  } catch (err) {
+    if (err instanceof RFC3339Error) throw builtinError(NAME, err.message);
+    throw err;
+  }
 }
+
+defineBuiltin(NAME, { fn: parseRFC3339 });
